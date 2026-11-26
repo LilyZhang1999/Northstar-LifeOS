@@ -1,0 +1,20 @@
+# Never commit personal tracking records or credentials
+.env
+.env.*
+!.env.example
+*.local
+*.log
+.DS_Store
+node_modules/
+__pycache__/
+
+# Northstar exports (these may contain private journals / career records)
+*backup*.json
+*export*.json
+*daily*.csv
+*career*.csv
+user-data/
+private-data/
+
+# Packaging artifacts
+*.zip

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#f6f5f1" />
+  <meta name="description" content="Northstar — a personal 6-month to 10-year progress tracking platform." />
+  <title>Northstar · 自我发展工作台</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><div class="brand-symbol">✳</div><div><strong>NORTHSTAR</strong><span>PERSONAL OPERATING SYSTEM</span></div></div>
+      <div class="side-section">WORKSPACE</div>
+      <nav class="nav" aria-label="主导航">
+        <button data-view="overview" class="nav-item active"><span class="nav-icon">◫</span><span>总览 Overview</span></button>
+        <button data-view="daily" class="nav-item"><span class="nav-icon">◷</span><span>每日记录 Daily Log</span></button>
+        <button data-view="goals" class="nav-item"><span class="nav-icon">◇</span><span>目标与里程碑 Goals</span></button>
+        <button data-view="career" class="nav-item"><span class="nav-icon">▤</span><span>求职 Pipeline</span></button>
+        <button data-view="reviews" class="nav-item"><span class="nav-icon">◎</span><span>每周复盘 Reviews</span></button>
+        <button data-view="vision" class="nav-item"><span class="nav-icon">✧</span><span>愿景与系统 Vision</span></button>
+        <button data-view="data" class="nav-item"><span class="nav-icon">☷</span><span>数据与设置 Data</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="side-eyebrow">2026 → 2036</div>
+        <p>Build a life you don't need to escape from.</p>
+        <div class="small-print">本地优先 · 不上传数据</div>
+      </div>
+    </aside>
+
+    <div class="main-shell">
+      <header class="topbar">
+        <button id="menuToggle" class="icon-button mobile-menu" type="button" aria-label="打开菜单">☰</button>
+        <div class="crumb" id="currentCrumb">Workspace <span>/ Overview</span></div>
+        <div class="top-actions">
+          <span class="today-label" id="todayLabel"></span>
+          <button type="button" class="button button-small button-dark" id="quickLog">+ 记录今天</button>
+        </div>
+      </header>
+      <main id="main" class="content" tabindex="-1"></main>
+      <footer class="footer">Northstar v1.1 · Every record is an observation, not a judgment. <span id="saveStatus" role="status">本地自动保存</span></footer>
+    </div>
+  </div>
+
+  <dialog id="editorDialog" class="editor-dialog" aria-label="编辑内容">
+    <form id="editorForm" method="dialog">
+      <div class="dialog-head"><div><p class="eyebrow">EDIT WORKSPACE</p><h2 id="editorTitle">新建</h2></div><button type="button" class="icon-button" id="dialogClose" aria-label="关闭">✕</button></div>
+      <div id="editorFields" class="form-grid"></div>
+      <div class="dialog-foot"><button type="button" class="button button-ghost" id="dialogCancel">取消</button><button type="submit" class="button button-dark" id="editorSubmit">保存</button></div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="app.js" defer></script>
+</body>
+</html>
