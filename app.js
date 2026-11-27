@@ -5,7 +5,8 @@
 */
 (() => {
   'use strict';
-  const KEY = 'northstar-life-os-v1';
+  const KEY = 'northstar-life-os-v1'; // Intentionally unchanged: v1.0/v1.1 data compatibility.
+  const Notion = window.NorthstarNotionBridge;
   const PILLARS = {
     phd: {label:'PhD & Publications', short:'博士 · 论文', cls:'phd'},
     career:{label:'Career & Immigration', short:'美国工作 · 身份',cls:'career'},
@@ -23,7 +24,7 @@
     ['05','Design your environment','减少碎片化信息与消耗性对话，同时保护睡眠和关系。'],
     ['06','Experiment & iterate','每周记录成果、阻碍和一个小实验，而不是羞辱自己。']
   ];
-  const viewNames={overview:'Overview',daily:'Daily Log',goals:'Goals & Gates',career:'Career Pipeline',reviews:'Weekly Reviews',vision:'Vision & System',data:'Data & Settings'};
+  const viewNames={overview:'Overview',daily:'Daily Log',goals:'Goals & Gates',notion:'Notion Projects',career:'Career Pipeline',reviews:'Weekly Reviews',vision:'Vision & System',data:'Data & Settings'};
   const $=(sel,root=document)=>root.querySelector(sel);
   const $$=(sel,root=document)=>[...root.querySelectorAll(sel)];
   const uid=()=>`n_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,8)}`;
@@ -53,6 +54,11 @@
 
   const makeGoal=(id,title,pillar,horizon,desc,priority='P1',due='')=>({id,title,pillar,horizon,description:desc,priority,due,created:'2026-11-25'});
   const makeGate=(id,goalId,title,due='')=>({id,goalId,title,due,done:false,evidence:'',completedAt:null});
+  function emptyNotion(){return {projects:[],tasks:[],snapshots:[],sources:{projects:null,tasks:null}};}
+  function compatibleNotion(n){
+    if(!n||typeof n!=='object')return emptyNotion();
+    return {projects:Array.isArray(n.projects)?n.projects:[],tasks:Array.isArray(n.tasks)?n.tasks:[],snapshots:Array.isArray(n.snapshots)?n.snapshots:[],sources:n.sources&&typeof n.sources==='object'?n.sources:{projects:null,tasks:null}};
+  }
   function initialState(){
     const goals=[
       makeGoal('g_gsl','Great Salt Lake 论文关闭','phd','6m','模型验证、图表定稿、论文写作与正式稿件交付。','P0'),
@@ -94,7 +100,7 @@
     return {
       schemaVersion:1,
       settings:{vision:'在美国建立与水资源、能源系统和环境数据相关的专业事业，同时拥有独立技术产品、经济自主、真实的关系和可持续的幸福。',northStar:'专业自主 × 内在安宁 · The World × Ten of Cups',sixMonth:'2027年春季完成博士转型，形成清晰的美国工作路径与一个真实可展示的软件作品。',midTerm:'2027–2030：进入工业界/咨询公司，积累工程交付和专业影响力；稳步发展自己的产品。',longTerm:'2030–2036：专业能力与生活选择权并重，有稳定工作/事业、经济韧性、健康的关系与生活。',focusRule:'每周先守住博士与合法身份时间线；已经固定的岗位投递继续；技术学习围绕真实作品。',dailyApplicationsTarget:''},
-      goals,gates,daily:[],jobs:[],reviews:[],events:[]
+      goals,gates,daily:[],jobs:[],reviews:[],events:[],notion:emptyNotion()
     };
   }
   let storageEnabled=true;
@@ -107,14 +113,16 @@
   }
   function validated(x){
     if(!x||x.schemaVersion!==1||!x.settings||!Array.isArray(x.goals)||!Array.isArray(x.gates)||!Array.isArray(x.daily)||!Array.isArray(x.jobs)||!Array.isArray(x.reviews))throw Error('不是 Northstar v1 数据备份');
-    return {...x,events:Array.isArray(x.events)?x.events:[]};
+    return {...x,events:Array.isArray(x.events)?x.events:[],notion:compatibleNotion(x.notion)};
   }
   let state=loadState();
   let view='overview',goalHorizon='all',goalPillar='all',chartMetric='deepWork',chartRange=30,toastTimer=null;
   let selectedDailyDate=localDate(),dailyHistoryLimit=12;
+  const notionDrafts={projects:null,tasks:null};
+  let notionTaskLimit=50;
   function save(){
-    try{localStorage.setItem(KEY,JSON.stringify(state));storageEnabled=true;$('#saveStatus').textContent='本地自动保存';}
-    catch(e){storageEnabled=false;$('#saveStatus').textContent='存储不可用，请导出备份';}
+    try{localStorage.setItem(KEY,JSON.stringify(state));storageEnabled=true;$('#saveStatus').textContent='本地自动保存';return true;}
+    catch(e){storageEnabled=false;$('#saveStatus').textContent='存储不可用，请导出备份';return false;}
   }
   function notify(message){const el=$('#toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2800);}
   function recordEvent(type,title,goalId=''){state.events.unshift({id:uid(),timestamp:new Date().toISOString(),date:localDate(),type,title,goalId});state.events=state.events.slice(0,2500);}
@@ -127,7 +135,7 @@
     $$('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.view===view));
     $('#currentCrumb').innerHTML=`Workspace <span>/ ${esc(viewNames[view])}</span>`;
     $('#todayLabel').textContent=new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'short'}).format(new Date());
-    const views={overview:renderOverview,daily:renderDaily,goals:renderGoals,career:renderCareer,reviews:renderReviews,vision:renderVision,data:renderData};
+    const views={overview:renderOverview,daily:renderDaily,goals:renderGoals,notion:renderNotion,career:renderCareer,reviews:renderReviews,vision:renderVision,data:renderData};
     $('#main').innerHTML=views[view]();
     if(view==='overview')drawChart();
   }
@@ -227,8 +235,93 @@
       ${section('短 · 中 · 长期目标')}
       <div class="vision-horizon">${Object.entries(HORIZONS).map(([key,label])=>card(`<p class="eyebrow">${label}</p><h3>${key==='6m'?'交付与过渡':key==='3y'?'建立专业资产':'自由与幸福'}</h3><div class="card-subtitle">${esc(key==='6m'?state.settings.sixMonth:key==='3y'?state.settings.midTerm:state.settings.longTerm)}</div><div class="space-top">${button('go-horizon','查看阶段目标 →','subtle-link',key)}</div>`)).join('')}</div>`;
   }
-  function renderData(){return `${page('CONTROL YOUR INFORMATION','数据与设置','默认保存在当前浏览器本地。可以导出 JSON 备份或 CSV，不需要连接外部账户。')}
-      <div class="data-actions">${card(`<h3>导出完整数据 · JSON</h3><p class="card-subtitle">包含目标、里程碑、每日记录、求职 Pipeline、周复盘、愿景和事件。建议每周备份一次。</p><div class="space-top">${button('export-json','↓ 下载 JSON','button button-dark')}</div>`)}
+  function notionMapForm(kind) {
+    const draft=notionDrafts[kind];
+    if(!draft)return '';
+    const labels={title:'名称 Title',status:'状态 Status',project:'所属项目 Relation',due:'截止时间 Due date',priority:'优先级 Priority',url:'Notion 页面链接 URL',id:'记录 ID（可选）'};
+    const opts=draft.table.headers.map((h,i)=>`<option value="${i}">${esc(h)}</option>`).join('');
+    const selector=(field)=>`<div class="field"><label>${labels[field]}</label><select data-notion-mapping="${kind}" data-field="${field}"><option value="-1">不使用此列</option>${draft.table.headers.map((h,i)=>`<option value="${i}" ${draft.mapping[field]===i?'selected':''}>${esc(h)}</option>`).join('')}</select></div>`;
+    const sample=draft.table.rows.slice(0,3).map(row=>`<tr>${row.slice(0,5).map(c=>`<td>${esc(c.slice(0,110))}</td>`).join('')}</tr>`).join('');
+    return `<div class="notion-mapping"><div class="notice"><strong>准备导入 ${esc(draft.name)}</strong> · ${draft.table.rows.length} 行。请核对下面的字段映射，不会修改 Notion 原数据库。</div><div class="form-grid space-top">${Notion.FIELDS[kind].map(selector).join('')}</div>
+      <div class="table-wrap notion-preview"><table class="data-table"><thead><tr>${draft.table.headers.slice(0,5).map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${sample}</tbody></table></div>
+      <div class="actions-right">${button(`notion-cancel-${kind}`,'取消预览','button button-ghost')}${button(`notion-commit-${kind}`,'确认导入到 Northstar','button button-dark')}</div></div>`;
+  }
+  function notionGraph() {
+    const ss=state.notion.snapshots.filter(x=>Number.isFinite(x.percent)).sort((a,b)=>a.at.localeCompare(b.at));
+    if(!ss.length)return `<div class="empty-state">导入带有状态列的 Tasks CSV 后，才会出现真实观察数据。</div>`;
+    const daily=new Map(ss.map(v=>[v.at.slice(0,10),v]));
+    const points=[...daily.values()].sort((a,b)=>a.at.localeCompare(b.at));
+    if(points.length===1)return `<div class="notice">${esc(points[0].at.slice(0,10))}：已识别状态的任务完成率 ${points[0].percent}%。只有一个日期的记录，暂时不绘制趋势线。</div>`;
+    const min=Date.parse(points[0].at),max=Date.parse(points[points.length-1].at),span=Math.max(1,max-min);
+    const x=v=>54+(Date.parse(v.at)-min)/span*608;
+    const y=v=>163-v.percent/100*130;
+    const pts=points.map(v=>`${x(v).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    return `<svg viewBox="0 0 720 195" role="img" aria-label="Notion Tasks 导入时的真实完成率时间序列"><line x1="54" y1="33" x2="662" y2="33" stroke="#e7ece7"/><line x1="54" y1="98" x2="662" y2="98" stroke="#e7ece7"/><line x1="54" y1="163" x2="662" y2="163" stroke="#e7ece7"/><text x="44" y="37" text-anchor="end" font-size="11" fill="#98a99d">100%</text><text x="44" y="102" text-anchor="end" font-size="11" fill="#98a99d">50%</text><text x="44" y="167" text-anchor="end" font-size="11" fill="#98a99d">0%</text><polyline points="${pts}" fill="none" stroke="#477b68" stroke-width="2.8"/>${points.map(v=>`<circle cx="${x(v)}" cy="${y(v)}" r="4.5" fill="#477b68"><title>${esc(v.at.slice(0,10))}: ${v.percent}% (${v.done}/${v.classified})</title></circle>`).join('')}<text x="54" y="188" font-size="10" fill="#93a297">${points[0].at.slice(0,10)}</text><text x="662" y="188" font-size="10" text-anchor="end" fill="#93a297">${points[points.length-1].at.slice(0,10)}</text></svg>`;
+  }
+  function renderNotion(){
+    const n=state.notion,aggregate=Notion.aggregate(n.tasks);
+    const items=n.tasks.slice(0,notionTaskLimit);
+    const source=k=>n.sources[k]?`上次导入 ${esc(n.sources[k].at.slice(0,16).replace('T',' '))} · ${esc(n.sources[k].filename)}`:'尚未导入';
+    const projectRows=n.projects.map(p=>{
+      const matching=n.tasks.filter(t=>Notion.matchProject(t,n.projects)?.id===p.id);
+      const a=Notion.aggregate(matching);const progress=a.percent===null?'—':a.percent+'%';
+      return `<tr><td><strong>${esc(p.title)}</strong>${p.url?`<br><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">在 Notion 打开 ↗</a>`:''}</td><td>${esc(p.status||'—')}</td><td>${a.done} / ${a.classified}${a.unknown?` <span class="mini-note">(${a.unknown} 状态未识别)</span>`:''}</td><td><strong>${progress}</strong></td><td>${esc(p.due||'—')}</td></tr>`;
+    }).join('');
+    const taskRows=items.map(t=>{
+      const linked=Notion.matchProject(t,n.projects);const text=linked?linked.title:t.project||'未关联';
+      return `<tr><td><strong>${esc(t.title)}</strong>${t.url?`<br><a href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">在 Notion 打开 ↗</a>`:''}</td><td>${esc(text)}</td><td>${esc(t.status||'未知')}</td><td>${esc(t.due||'—')}</td><td>${esc(t.priority||'—')}</td></tr>`;
+    }).join('');
+    return `${page('NOTION BRIDGE · V1.2','Notion 项目与任务','使用已有 Notion 数据库的 CSV 导出，不重建 Notion、不改变任务状态。当前是本地手动同步；不是自动实时同步。')}
+      <div class="notice warning"><strong>只读 · 本地导入：</strong>Notion 内容不会从 Northstar 上传到 GitHub，也不会写回 Notion。请先到「数据与设置」导出 Northstar JSON 备份；未来接入 Notion API 时不要在浏览器或公开仓库放入密钥。</div>
+      <div class="stat-grid space-top">${metricHtml('Notion Projects',n.projects.length,'来自导入的 Projects CSV','◈')}${metricHtml('Notion Tasks',aggregate.total,'不含已取消任务','▤')}${metricHtml('已完成',aggregate.done,'状态已识别的完成任务','✓')}${metricHtml('识别状态任务完成率',aggregate.percent===null?'—':aggregate.percent+'%',aggregate.unknown?`${aggregate.unknown} 项状态未知，不计入百分比`:'根据已识别状态计算','↗')}</div>
+      ${section('连接已有 Notion 数据库 · CSV 导入')}
+      <div class="two-col">
+        ${card(`<h3>① Projects 数据库</h3><p class="card-subtitle">在 Notion 打开现有 Projects 数据库 → ••• → Export → Markdown & CSV → 解压后选择 Projects CSV。</p><div class="field space-top"><label for="notionFile_projects">Projects CSV</label><input id="notionFile_projects" type="file" accept=".csv,text/csv"></div><div class="mini-note space-top">${source('projects')}</div>${notionMapForm('projects')}`)}
+        ${card(`<h3>② Tasks 数据库</h3><p class="card-subtitle">从现有 Tasks 数据库导出 CSV，至少包含任务名和状态。可以选择项目关联、截止日期等列。</p><div class="field space-top"><label for="notionFile_tasks">Tasks CSV</label><input id="notionFile_tasks" type="file" accept=".csv,text/csv"></div><div class="mini-note space-top">${source('tasks')}</div>${notionMapForm('tasks')}`)}
+      </div>
+      ${section('Progress over time · 导入快照')}
+      ${card(`<h3>已识别任务状态的完成率</h3><p class="card-subtitle">仅显示你真实导入 Tasks CSV 的日期。没有导入的日子不会生成记录。状态未识别的任务不纳入分母。</p><div class="notion-chart">${notionGraph()}</div>`)}
+      ${section('Projects · 现有项目')}
+      ${n.projects.length?`<div class="table-wrap"><table class="data-table"><thead><tr><th>项目</th><th>状态</th><th>任务完成数</th><th>完成率</th><th>截止时间</th></tr></thead><tbody>${projectRows}</tbody></table></div>`:`<div class="empty-state"><strong>暂无已导入 Projects</strong>选择 Projects CSV，确认列名映射，再导入。</div>`}
+      ${section('Tasks · 现有任务')}
+      ${n.tasks.length?`<div class="table-wrap"><table class="data-table"><thead><tr><th>任务</th><th>所属项目</th><th>状态</th><th>截止时间</th><th>优先级</th></tr></thead><tbody>${taskRows}</tbody></table></div>${notionTaskLimit<n.tasks.length?`<div class="actions-right">${button('notion-more','显示更多任务','button button-outline')}</div>`:''}`:`<div class="empty-state"><strong>暂无已导入 Tasks</strong>选择 Tasks CSV，确认列名映射，再导入。</div>`}
+      <div class="notice space-top">如果 Tasks 的 Project 关联列在 Notion CSV 中导出为页面链接，本应用会尝试根据项目链接匹配；如果没有匹配成功，将保留原始关联文本，不会猜测归属。<br>如需真正自动同步，下一阶段需要已授权的 Notion API 服务端连接。</div>`;
+  }
+  async function readNotionCSV(kind,file){
+    if(!file)return;
+    if(file.size>3*1024*1024){notify('CSV 超过 3 MB；请缩小导出范围');return;}
+    try{
+      const table=Notion.parseCSV(await file.text());
+      notionDrafts[kind]={table,name:file.name,mapping:Notion.guessMapping(table.headers,kind)};
+      if(view==='notion')render();
+      notify(`${kind==='projects'?'Projects':'Tasks'} CSV 已读取，请检查字段映射`);
+    }catch(e){notionDrafts[kind]=null;notify(`CSV 无法读取：${e.message}`);}
+  }
+  function commitNotion(kind){
+    const draft=notionDrafts[kind];if(!draft)return;
+    let rows;
+    try{rows=Notion.normalize(kind,draft.table,draft.mapping,draft.name);}
+    catch(e){notify(e.message);return;}
+    if(!rows.length){notify('没有可导入的非空名称记录');return;}
+    if(state.notion[kind].length && !confirm(`将更新 Northstar 中的 ${kind==='projects'?'Projects':'Tasks'} 快照（${state.notion[kind].length} 条 → ${rows.length} 条）。Notion 原数据库和 Northstar 的其他数据不会改变。你已备份 Northstar JSON 吗？`))return;
+    const previous=state.notion,previousEvents=state.events.slice();
+    const now=new Date().toISOString();
+    const next={...previous,[kind]:rows,sources:{...previous.sources,[kind]:{filename:draft.name,at:now,rows:rows.length}},snapshots:previous.snapshots.slice()};
+    if(kind==='tasks'){
+      const a=Notion.aggregate(rows);
+      next.snapshots.push({at:now,done:a.done,classified:a.classified,unknown:a.unknown,total:a.total,percent:a.percent});
+    }
+    state.notion=next;
+    recordEvent('notion',`导入 Notion ${kind}：${rows.length} 条`);
+    if(!save()){
+      state.notion=previous;state.events=previousEvents;
+      notify('浏览器存储不足，未应用此导入。请导出 JSON 备份或缩小 CSV。');return;
+    }
+    notionDrafts[kind]=null;notionTaskLimit=50;render();
+    notify(`成功导入 ${rows.length} 条 Notion ${kind}；未修改 Notion 原数据库`);
+  }
+  function renderData(){return `${page('CONTROL YOUR INFORMATION','数据与设置','默认保存在当前浏览器本地，包括可选的 Notion CSV 快照。可以导出 JSON 备份或 CSV。')}
+      <div class="data-actions">${card(`<h3>导出完整数据 · JSON</h3><p class="card-subtitle">包含目标、里程碑、每日记录、求职 Pipeline、周复盘、愿景、事件和导入的 Notion 快照。建议每周备份一次。</p><div class="space-top">${button('export-json','↓ 下载 JSON','button button-dark')}</div>`)}
       ${card(`<h3>导出每日数据 · CSV</h3><p class="card-subtitle">适合用 Excel、Python 或其他分析软件绘制更长的时间序列图。包含实际输入的日期与指标。</p><div class="space-top">${button('export-csv','↓ 下载 CSV','button button-outline')}</div>`)}
       ${card(`<h3>恢复备份 · Import</h3><p class="card-subtitle">从本应用导出的 JSON 文件恢复。导入将覆盖当前数据；请先导出现有数据。</p><div class="space-top"><label class="button button-outline upload-label">↑ 选择 JSON 文件<input id="importFile" type="file" accept="application/json,.json" hidden></label></div>`)}
       ${card(`<h3>本地数据与隐私</h3><p class="card-subtitle">当前记录保存在浏览器 localStorage。不同浏览器、不同设备或清除浏览器数据后，记录不会自动同步。</p><div class="space-top">${button('reset-data','重置为初始模板','button button-danger')}</div>`)}
@@ -265,6 +358,11 @@
   function csvCell(x){const s=String(x??'');return /[,"\r\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;}
   function exportCsv(){const cols=['date','deepWork','applications','python','product','sleep','energy','mood','agency','connection','win','friction','tomorrow'];const data=[cols.join(','),...([...state.daily].sort((a,b)=>a.date.localeCompare(b.date)).map(r=>cols.map(c=>csvCell(r[c])).join(',')))].join('\r\n');download(`northstar-daily-${localDate()}.csv`,'\ufeff'+data,'text/csv;charset=utf-8');}
   function handleAction(action,id){
+    if(action==='notion-more'){notionTaskLimit+=50;render();return;}
+    if(action==='notion-commit-projects'){commitNotion('projects');return;}
+    if(action==='notion-commit-tasks'){commitNotion('tasks');return;}
+    if(action==='notion-cancel-projects'){notionDrafts.projects=null;render();return;}
+    if(action==='notion-cancel-tasks'){notionDrafts.tasks=null;render();return;}
     if(action==='go-daily'){selectedDailyDate=localDate();go('daily');return;}
     if(action==='go-goals'){go('goals');return;}
     if(action==='go-review'){go('reviews');return;}
@@ -319,6 +417,13 @@
     if(el.id==='chartMetric'){chartMetric=el.value;drawChart();return;}
     if(el.id==='chartRange'){chartRange=Number(el.value);drawChart();return;}
     if(el.id==='dailyDate'){const d=el.value;if(!d)return;loadDateIntoForm(d);return;}
+    if(el.id==='notionFile_projects'){readNotionCSV('projects',el.files?.[0]);return;}
+    if(el.id==='notionFile_tasks'){readNotionCSV('tasks',el.files?.[0]);return;}
+    if(el.matches('[data-notion-mapping]')){
+      const kind=el.dataset.notionMapping,field=el.dataset.field;
+      if(notionDrafts[kind]&&Notion.FIELDS[kind].includes(field))notionDrafts[kind].mapping[field]=Number(el.value);
+      return;
+    }
     if(el.id==='importFile'){
       const file=el.files?.[0];if(!file)return;
       file.text().then(raw=>{const x=validated(JSON.parse(raw));if(!confirm('导入会覆盖当前数据。是否已备份并确认继续？'))return;state=x;save();go('overview');notify('已从备份恢复');}).catch(()=>notify('导入失败：请确认是 Northstar v1 JSON 备份'));

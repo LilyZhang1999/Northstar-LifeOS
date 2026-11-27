@@ -16,6 +16,7 @@
       <nav class="nav" aria-label="主导航">
         <button data-view="overview" class="nav-item active"><span class="nav-icon">◫</span><span>总览 Overview</span></button>
         <button data-view="daily" class="nav-item"><span class="nav-icon">◷</span><span>每日记录 Daily Log</span></button>
+        <button data-view="notion" class="nav-item"><span class="nav-icon">◈</span><span>Notion Projects</span></button>
         <button data-view="goals" class="nav-item"><span class="nav-icon">◇</span><span>目标与里程碑 Goals</span></button>
         <button data-view="career" class="nav-item"><span class="nav-icon">▤</span><span>求职 Pipeline</span></button>
         <button data-view="reviews" class="nav-item"><span class="nav-icon">◎</span><span>每周复盘 Reviews</span></button>
@@ -39,7 +40,7 @@
         </div>
       </header>
       <main id="main" class="content" tabindex="-1"></main>
-      <footer class="footer">Northstar v1.1 · Every record is an observation, not a judgment. <span id="saveStatus" role="status">本地自动保存</span></footer>
+      <footer class="footer">Northstar v1.2 · Every record is an observation, not a judgment. <span id="saveStatus" role="status">本地自动保存</span></footer>
     </div>
   </div>
 
@@ -51,6 +52,7 @@
     </form>
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="notion-bridge.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>

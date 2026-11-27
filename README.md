@@ -1,3 +1,41 @@
+# Northstar LifeOS v1.2 — Notion CSV Bridge (2026-11-27)
+
+**Status: read-only, local CSV import. This is NOT a live Notion API connection or automatic synchronization.**
+
+Northstar now has a **Notion Projects** page to visualize your EXISTING Notion Projects and Tasks databases without creating or editing any Notion pages.
+
+### Import your existing databases
+
+1. In your current Northstar version, select **Data & Settings → Export JSON**. Keep the backup somewhere private.
+2. Open each EXISTING Notion Projects and Tasks database in Notion, choose `••• → Export → Markdown & CSV`. Unzip the downloaded archive and find the appropriate CSV files. In Notion, choose a view that includes the columns you need; some views may omit properties.
+3. Open Northstar v1.2 using **the same browser and origin** as v1.1 if possible. Otherwise use **Data & Settings → Import JSON** to restore the original Northstar backup. Opening a new file path, local server URL or hosting domain may create a new browser storage origin.
+4. Open **Notion Projects** in the Northstar sidebar. Choose the Projects CSV, review the auto-detected field mappings, and click **Confirm import**. Then repeat for the Tasks CSV.
+5. Check that imported project names, task statuses, relations and counts look correct. If a status is unrecognized, Northstar shows it as unknown and excludes it from completion-rate calculations.
+6. Later, export new CSV files from Notion and re-import to refresh the read-only snapshot. **You must import again to see changes made in Notion.**
+
+### Fields and limitations
+
+- Maps common English and Chinese column names for: project/task name, status, due date, relation/project, priority, Notion URL and page ID. You can choose any column using the mapping selectors.
+- Quoted CSV fields, Unicode and multiline text are supported.
+- Tasks are matched to projects only when the relation column contains an exact project name or a matching Notion page URL/ID; unmatched relations remain visible, and no matches are guessed.
+- Completion percentages use **known task statuses** (`Done`, `Complete`, `已完成`, etc.) as the numerator and all **recognizable, active statuses** as the denominator. Unknown statuses are excluded and counted separately; canceled statuses do not count as active tasks.
+- Each successful Tasks import creates a timestamped progress observation. The graph uses real imports only; it does not fabricate data for missing days.
+- Refreshing imported data replaces only the respective Notion snapshot stored in Northstar. It does **not** delete or rewrite Northstar daily entries, goals, gates, jobs or reviews. Previous aggregate observations remain in the historical chart, although earlier imported task-by-task contents are not retained as versions.
+- CSV exports may omit some Notion relations, metadata, comments or content. Notion itself remains the source of truth.
+- All imported data stays in your browser's `localStorage`. Full **Northstar JSON backup** includes the imported Notion snapshots and is therefore private. Do not commit backup files to your public GitHub repo.
+- Browser storage has limited capacity. Imports larger than 3 MB are blocked, and if an import cannot be saved the app reverts it and shows an error.
+- A Notion ChatGPT connection is separate from this website. To implement **true authenticated automatic sync**, the app will need a secured server-side service with Notion permissions. Never put a Notion token in frontend JavaScript, `localStorage`, or public GitHub files.
+
+### Compatibility / regression
+
+- Local storage key stays **`northstar-life-os-v1`**.
+- Original `schemaVersion: 1` remains valid: v1/v1.1 JSON backups load without the optional `notion` field.
+- The Daily Check-in save/edit logic from v1.1 is unchanged.
+- `node tests/notion-bridge.test.cjs` checks CSV parsing, field detection, statuses and relations.
+- Browser-level UI testing is recommended locally after deployment; the automated test environment used to prepare this branch blocked browser navigation.
+
+---
+
 ## v1.1 — Daily Check-in history editing fix (November 25, 2026)
 
 **Fixed:** v1.0 saved daily entries by `date`, but tried to find them using `id`, so clicking **查看/编辑** returned a blank form. In v1.1:
